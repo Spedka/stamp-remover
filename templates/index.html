@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDF Stamp Remover</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, sans-serif; margin: 0;
+         background: #f5f5f7; color: #222; }
+  header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd;
+           display: flex; justify-content: space-between; align-items: center; }
+  h1 { margin: 0; font-size: 18px; }
+  main { padding: 24px; max-width: 900px; margin: 0 auto; }
+  .upload-box { border: 2px dashed #aaa; padding: 40px; text-align: center;
+                background: #fff; border-radius: 8px; }
+  .upload-box.dragover { border-color: #0066cc; background: #eaf3ff; }
+  .object-list { background: #fff; border-radius: 8px; padding: 0;
+                 overflow: hidden; border: 1px solid #ddd; }
+  .object-item { display: flex; align-items: center; padding: 12px 16px;
+                 border-bottom: 1px solid #eee; gap: 16px; }
+  .object-item:last-child { border-bottom: none; }
+  .object-item input[type=checkbox] { width: 18px; height: 18px;
+                                       flex-shrink: 0; }
+  .object-info { flex: 1; }
+  .object-info .label { font-weight: 500; }
+  .object-info .meta { font-size: 12px; color: #666; margin-top: 2px; }
+  .thumb { width: 80px; height: 80px; background: #f5f5f5;
+           border: 1px solid #ddd; display: flex; align-items: center;
+           justify-content: center; font-size: 11px; color: #999;
+           flex-shrink: 0; overflow: hidden; }
+  .thumb img { max-width: 100%; max-height: 100%; }
+  .actions { margin: 24px 0; display: flex; gap: 12px; align-items: center; }
+  button { padding: 10px 18px; font-size: 14px; border-radius: 6px;
+           border: 1px solid #0066cc; background: #0066cc; color: white;
+           cursor: pointer; }
+  button:hover { background: #0055aa; }
+  button.secondary { background: white; color: #0066cc; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .page-header { background: #eef; padding: 8px 16px; font-weight: 600;
+                 font-size: 13px; color: #335; }
+  .status { color: #666; font-size: 13px; }
+  .download-link { display: inline-block; padding: 12px 20px; background: #0a7;
+                   color: white; text-decoration: none; border-radius: 6px;
+                   margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PDF Stamp Remover</h1>
+  <span class="status" id="status"></span>
+</header>
+<main>
+  <div id="upload-section">
+    <div class="upload-box" id="dropzone">
+      <p>Drop a PDF here or click to select</p>
+      <input type="file" id="file-input" accept="application/pdf" hidden>
+      <button onclick="document.getElementById('file-input').click()">
+        Choose PDF
+      </button>
+    </div>
+  </div>
+
+  <div id="review-section" style="display:none">
+    <div class="actions">
+      <button id="select-all" class="secondary">Select all</button>
+      <button id="select-none" class="secondary">Select none</button>
+      <button id="remove-btn">Remove selected & download</button>
+      <button id="reset-btn" class="secondary">Start over</button>
+    </div>
+    <div id="object-container"></div>
+  </div>
+</main>
+
+<script>
+let sessionId = null;
+
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("file-input");
+const status = document.getElementById("status");
+
+fileInput.addEventListener("change", (e) => {
+  if (e.target.files[0]) upload(e.target.files[0]);
+});
+
+["dragenter", "dragover"].forEach(ev =>
+  dropzone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropzone.classList.add("dragover");
+  })
+);
+["dragleave", "drop"].forEach(ev =>
+  dropzone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+  })
+);
+dropzone.addEventListener("drop", (e) => {
+  if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
+});
+
+async function upload(file) {
+  status.textContent = "Uploading...";
+  const fd = new FormData();
+  fd.append("pdf", file);
+  const res = await fetch("/upload", { method: "POST", body: fd });
+  const data = await res.json();
+  if (data.error) {
+    status.textContent = "Error: " + data.error;
+    return;
+  }
+  sessionId = data.session_id;
+  status.textContent = `${data.filename} — ${data.items.length} object(s) found`;
+  renderObjects(data.items);
+  document.getElementById("upload-section").style.display = "none";
+  document.getElementById("review-section").style.display = "block";
+}
+
+function renderObjects(items) {
+  const container = document.getElementById("object-container");
+  container.innerHTML = "";
+
+  // Group by page
+  const byPage = {};
+  items.forEach(it => {
+    if (!byPage[it.page]) byPage[it.page] = [];
+    byPage[it.page].push(it);
+  });
+
+  Object.keys(byPage).sort((a, b) => a - b).forEach(page => {
+    const pageList = document.createElement("div");
+    pageList.className = "object-list";
+    pageList.style.marginBottom = "16px";
+
+    const header = document.createElement("div");
+    header.className = "page-header";
+    header.textContent = `Page ${page}`;
+    pageList.appendChild(header);
+
+    byPage[page].forEach(item => {
+      const row = document.createElement("div");
+      row.className = "object-item";
+      row.innerHTML = `
+        <input type="checkbox" data-id="${item.id}">
+        <div class="thumb" data-id="${item.id}">loading...</div>
+        <div class="object-info">
+          <div class="label">${item.label}</div>
+          <div class="meta">${item.kind} | id: ${item.id}</div>
+        </div>
+      `;
+      pageList.appendChild(row);
+
+      // Lazy-load thumbnail
+      fetch(`/thumbnail/${sessionId}/${encodeURIComponent(item.id)}`)
+        .then(r => r.json())
+        .then(data => {
+          const thumb = row.querySelector(".thumb");
+          if (data.data) {
+            thumb.innerHTML = `<img src="data:image/png;base64,${data.data}">`;
+          } else {
+            thumb.textContent = "(no preview)";
+          }
+        })
+        .catch(() => {
+          row.querySelector(".thumb").textContent = "(error)";
+        });
+    });
+
+    container.appendChild(pageList);
+  });
+}
+
+document.getElementById("select-all").addEventListener("click", () => {
+  document.querySelectorAll("input[type=checkbox]").forEach(c => c.checked = true);
+});
+document.getElementById("select-none").addEventListener("click", () => {
+  document.querySelectorAll("input[type=checkbox]").forEach(c => c.checked = false);
+});
+document.getElementById("reset-btn").addEventListener("click", () => {
+  sessionId = null;
+  document.getElementById("upload-section").style.display = "block";
+  document.getElementById("review-section").style.display = "none";
+  fileInput.value = "";
+  status.textContent = "";
+});
+
+document.getElementById("remove-btn").addEventListener("click", async () => {
+  const ids = Array.from(
+    document.querySelectorAll("input[type=checkbox]:checked")
+  ).map(c => c.dataset.id);
+  if (!ids.length) {
+    alert("Select at least one object to remove.");
+    return;
+  }
+  status.textContent = "Processing...";
+  const res = await fetch("/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, ids }),
+  });
+  const data = await res.json();
+  if (data.error) {
+    status.textContent = "Error: " + data.error;
+    return;
+  }
+  status.textContent = "Done.";
+  window.location = data.download_url;
+});
+</script>
+</body>
+</html>
