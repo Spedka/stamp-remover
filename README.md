@@ -35,10 +35,14 @@ won't suggest anything there.
 
 ## Run it
 
-You need Python 3.9 or newer. Macs already have one. On Windows, install it
-from [python.org](https://www.python.org/downloads/) and tick **"Add
-python.exe to PATH"** on the installer's first screen. (Or skip Python and
-use the [Windows EXE](#windows-exe).)
+All you need is Python 3.9 or newer; everything else is included, so there
+is nothing to install and no internet needed. Macs already have Python. On
+Windows, install it from [python.org](https://www.python.org/downloads/) and
+tick **"Add python.exe to PATH"** on the installer's first screen.
+
+It works with Windows **Smart App Control** turned on: the app is plain
+Python and JavaScript with no compiled parts, so there is nothing for it to
+block.
 
 - **Windows:**
   1. Right-click the downloaded zip, choose **Properties**, tick **Unblock**
@@ -54,9 +58,8 @@ use the [Windows EXE](#windows-exe).)
   **Open**, then **Open** again. From a terminal, `bash run.command` also
   works.
 
-The first run sets everything up (about a minute, needs internet). After that
-it starts straight away. Keep the window that opens while you use the app;
-close it to quit.
+Your browser opens the app. Keep the black window that opens while you use
+the app; close it to quit.
 
 ## Use it
 
@@ -71,12 +74,19 @@ close it to quit.
 Every push to `main` also builds a standalone `StampRemover.exe` that needs
 no Python. Find it under the repository's **Actions** tab, in the latest
 "Build Windows EXE" run, as the `StampRemover-Windows` artifact (kept for 30
-days).
+days). The EXE isn't code-signed, so on PCs with Smart App Control turned on
+Windows blocks it; use `run.bat` there.
 
 ## For developers
 
-`app.py` is a Flask app (pikepdf to edit the PDF, PyMuPDF to render
-previews) served with waitress on `127.0.0.1:5000`, or the next free port.
-`templates/index.html` is the whole UI. A removed stamp is pointed at an empty
-form instead of being deleted, so the page never references a missing object
-and the drawing content is never rewritten.
+`app.py` uses only the Python standard library (its built-in web server, on
+`127.0.0.1:5000` or the next free port) plus pypdf, bundled in `vendor/`, to
+read and edit the PDF. `templates/index.html` is the whole UI; previews are
+drawn in the browser with PDF.js, bundled in `static/pdfjs/`. Keep it that
+way: a dependency with compiled parts (pikepdf, PyMuPDF, Pillow, MarkupSafe…)
+gets blocked by Smart App Control. See `vendor/README.txt` for versions and
+licenses.
+
+A removed stamp is pointed at an empty form instead of being deleted, so the
+page never references a missing object and the drawing content is never
+rewritten.

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PDF Stamp Remover</title>
+<link rel="icon" href="data:,">
 <style>
   body { font-family: -apple-system, Segoe UI, sans-serif; margin: 0;
          background: #f5f5f7; color: #222; }
@@ -126,8 +127,25 @@
 
 <div id="modal"><img alt=""></div>
 
-<script>
+<script type="module">
+// Previews are drawn here in the browser with PDF.js (bundled in
+// static/pdfjs), so the app itself needs no compiled libraries.
+import * as pdfjsLib from "/static/pdfjs/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/pdfjs/pdf.worker.min.mjs";
+const PDF_OPTIONS = {
+  wasmUrl: "/static/pdfjs/wasm/",
+  standardFontDataUrl: "/static/pdfjs/standard_fonts/",
+  cMapUrl: "/static/pdfjs/cmaps/",
+  cMapPacked: true,
+  iccUrl: "/static/pdfjs/iccs/",
+};
+const THUMB_SIZE = 480;     // px, longest side of object previews
+const PREVIEW_WIDTH = 1100; // px, width of the "after" page preview
+
 let sessionId = null;
+let sourceFile = null;      // the uploaded File, for comment previews
+let sourceDoc = null;       // PDF.js loading task for it, opened lazily
+let cleanedDoc = null;      // PDF.js loading task for the cleaned PDF
 const $ = (id) => document.getElementById(id);
 const dropzone = $("dropzone");
 const fileInput = $("file-input");
@@ -162,6 +180,70 @@ function el(tag, className, text) {
   return e;
 }
 
+// ---------- PDF.js rendering ----------
+
+// Returns a PDF.js loading task: `.promise` gives the document, `.destroy()`
+// frees it.
+function openPdf(bytes) {
+  return pdfjsLib.getDocument({ data: bytes, ...PDF_OPTIONS });
+}
+
+function closeDoc(task) {
+  if (task) Promise.resolve(task).then(t => t.destroy()).catch(() => {});
+}
+
+// Render a page (optionally only `clip` = [x, y, w, h] in scale-1 viewport
+// units, i.e. as displayed, rotation included) to a PNG data URL.
+async function renderPage(page, scale, clip) {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  const params = { canvas, viewport };
+  if (clip) {
+    canvas.width = Math.max(1, Math.round(clip[2] * scale));
+    canvas.height = Math.max(1, Math.round(clip[3] * scale));
+    params.transform = [1, 0, 0, 1, -clip[0] * scale, -clip[1] * scale];
+  } else {
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+  }
+  await page.render(params).promise;
+  return canvas.toDataURL("image/png");
+}
+
+// A stamp or image: the server sends a tiny PDF containing just that object.
+async function objectPreview(objId) {
+  const res = await fetch(`/object/${sessionId}/${encodeURIComponent(objId)}`);
+  if (res.status === 204) return null;
+  if (!res.ok) throw new Error(`Server error (${res.status})`);
+  const task = openPdf(new Uint8Array(await res.arrayBuffer()));
+  try {
+    const page = await (await task.promise).getPage(1);
+    const vp = page.getViewport({ scale: 1 });
+    return await renderPage(page, Math.min(8, THUMB_SIZE / Math.max(vp.width, vp.height)));
+  } finally {
+    task.destroy();
+  }
+}
+
+// A comment: render the area of the page it covers, from the uploaded file.
+async function annotPreview(item) {
+  if (!sourceDoc)
+    sourceDoc = sourceFile.arrayBuffer().then(b => openPdf(new Uint8Array(b)));
+  const page = await (await (await sourceDoc).promise).getPage(item.pages[0]);
+  const vp = page.getViewport({ scale: 1 });
+  // PDF coordinates -> as displayed (handles rotated sheets)
+  const [ax, ay] = vp.convertToViewportPoint(item.rect[0], item.rect[1]);
+  const [bx, by] = vp.convertToViewportPoint(item.rect[2], item.rect[3]);
+  let x0 = Math.min(ax, bx), y0 = Math.min(ay, by);
+  let x1 = Math.max(ax, bx), y1 = Math.max(ay, by);
+  const pad = Math.max(10, 0.15 * Math.max(x1 - x0, y1 - y0));
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(vp.width, x1 + pad); y1 = Math.min(vp.height, y1 + pad);
+  if (x1 - x0 < 1 || y1 - y0 < 1) return null;
+  const scale = Math.min(4, THUMB_SIZE / Math.max(x1 - x0, y1 - y0));
+  return renderPage(page, scale, [x0, y0, x1 - x0, y1 - y0]);
+}
+
 // ---------- upload ----------
 
 $("choose-btn").addEventListener("click", () => fileInput.click());
@@ -186,17 +268,22 @@ dropzone.addEventListener("drop", (e) => {
 
 async function upload(file) {
   setStatus(`Reading ${file.name}...`);
-  const fd = new FormData();
-  fd.append("pdf", file);
   let data;
   try {
-    data = await fetchJSON("/upload", { method: "POST", body: fd });
+    data = await fetchJSON("/upload", {
+      method: "POST",
+      headers: { "X-Filename": encodeURIComponent(file.name) },
+      body: file,
+    });
   } catch (err) {
     setStatus("Error: " + err.message, true);
     fileInput.value = "";
     return;
   }
   sessionId = data.session_id;
+  closeDoc(sourceDoc);
+  sourceDoc = null;
+  sourceFile = file;
   const stamps = data.objects.filter(o => o.likely_stamp).length;
   setStatus(`${data.filename} — ${data.page_count} page(s), ` +
             `${stamps} likely stamp(s) found`);
@@ -249,33 +336,37 @@ function renderList(container, entries, emptyText) {
     if (item.kind === "annot" && !item.visible)
       thumb.textContent = "comment only";  // nothing drawn to preview
     else
-      queueThumb(item.thumb_id, thumb);
+      queueThumb(item, thumb);
   }
 }
 
-// Load previews a few at a time so the server stays responsive.
+// Draw previews a few at a time so the page stays responsive.
 const thumbQueue = [];
 let thumbsInFlight = 0;
-function queueThumb(objId, target) {
-  thumbQueue.push({ objId, target, sid: sessionId });
+function queueThumb(item, target) {
+  thumbQueue.push({ item, target, sid: sessionId });
   pumpThumbs();
 }
 function pumpThumbs() {
   while (thumbsInFlight < 3 && thumbQueue.length) {
-    const { objId, target, sid } = thumbQueue.shift();
+    const { item, target, sid } = thumbQueue.shift();
+    if (sid !== sessionId) continue;
     thumbsInFlight++;
-    fetchJSON(`/thumbnail/${sid}/${encodeURIComponent(objId)}`)
-      .then(data => {
+    (item.kind === "annot" ? annotPreview(item) : objectPreview(item.thumb_id))
+      .then(src => {
         target.textContent = "";
-        if (data.data) {
+        if (src) {
           const img = el("img");
-          img.src = "data:image/png;base64," + data.data;
+          img.src = src;
           target.appendChild(img);
         } else {
           target.textContent = "(no preview)";
         }
       })
-      .catch(() => { target.textContent = "(no preview)"; })
+      .catch(err => {
+        console.error(err);
+        target.textContent = "(no preview)";
+      })
       .finally(() => { thumbsInFlight--; pumpThumbs(); });
   }
 }
@@ -303,6 +394,9 @@ $("reset-btn").addEventListener("click", reset);
 function reset() {
   sessionId = null;
   thumbQueue.length = 0;
+  closeDoc(sourceDoc);
+  closeDoc(cleanedDoc);
+  sourceDoc = cleanedDoc = sourceFile = null;
   fileInput.value = "";
   setStatus("");
   show("upload-section");
@@ -339,25 +433,44 @@ $("remove-btn").addEventListener("click", async () => {
   link.setAttribute("download", data.download_name);
   link.title = data.download_name;
 
+  closeDoc(cleanedDoc);
+  cleanedDoc = fetch(data.preview_url)
+    .then(r => { if (!r.ok) throw new Error(`Server error (${r.status})`); return r.arrayBuffer(); })
+    .then(b => openPdf(new Uint8Array(b)));
   const sel = $("page-select");
   sel.innerHTML = "";
   for (const p of pages) sel.appendChild(new Option(`Page ${p}`, p));
-  showPreview();
   show("result-section");
+  showPreview();
 });
 
-function showPreview() {
+let previewToken = 0;
+async function showPreview() {
   const sel = $("page-select");
   const img = $("preview-img");
-  if (!sel.value) { img.removeAttribute("src"); return; }
-  img.src = `/preview/${sessionId}/${sel.value}?t=${Date.now()}`;
   $("prev-page").disabled = sel.selectedIndex <= 0;
   $("next-page").disabled = sel.selectedIndex >= sel.options.length - 1;
+  if (!sel.value) { img.removeAttribute("src"); return; }
+  const token = ++previewToken;
+  img.style.opacity = 0.4;
+  try {
+    const page = await (await (await cleanedDoc).promise).getPage(Number(sel.value));
+    const vp = page.getViewport({ scale: 1 });
+    const src = await renderPage(page, PREVIEW_WIDTH / vp.width);
+    if (token === previewToken) img.src = src;
+  } catch (err) {
+    console.error(err);
+    if (token === previewToken) setStatus("Could not draw the preview, but the download is ready.", true);
+  } finally {
+    if (token === previewToken) img.style.opacity = 1;
+  }
 }
 $("page-select").addEventListener("change", showPreview);
 $("prev-page").addEventListener("click", () => { $("page-select").selectedIndex--; showPreview(); });
 $("next-page").addEventListener("click", () => { $("page-select").selectedIndex++; showPreview(); });
-$("preview-img").addEventListener("click", () => openModal($("preview-img").src));
+$("preview-img").addEventListener("click", () => {
+  if ($("preview-img").src) openModal($("preview-img").src);
+});
 $("back-btn").addEventListener("click", () => { setStatus(""); show("review-section"); });
 
 // ---------- enlarge ----------
