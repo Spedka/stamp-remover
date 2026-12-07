@@ -15,7 +15,7 @@ goto :stop
 
 :have_files
 rem Reuse an existing setup if it still works.
-if not exist ".venv\Scripts\python.exe" goto :find_python
+if not exist ".venv\" goto :find_python
 ".venv\Scripts\python.exe" -c "import sys" >nul 2>&1
 if not errorlevel 1 goto :install
 echo The previous setup no longer works - Python was probably reinstalled.
@@ -25,7 +25,7 @@ rmdir /s /q ".venv"
 :find_python
 rem Any Python 3.9 or newer works. Prefer 3.12 / 3.13, the tested versions.
 set "PY="
-for %%V in (3.12 3.13 3.14 3.11 3.10 3.9) do (
+for %%V in (3.12 3.13 3.14 3.15 3.11 3.10 3.9) do (
   if not defined PY (
     py -%%V -c "import sys" >nul 2>&1 && set "PY=py -%%V"
   )
@@ -54,7 +54,7 @@ fc /b requirements.txt ".venv\requirements-installed.txt" >nul 2>&1
 if not errorlevel 1 goto :run
 echo Installing the components the app needs...
 ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul 2>&1
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+".venv\Scripts\python.exe" -m pip install --only-binary=:all: -r requirements.txt
 if errorlevel 1 goto :fail
 copy /y requirements.txt ".venv\requirements-installed.txt" >nul
 

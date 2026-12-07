@@ -16,7 +16,7 @@ stop() {
 [ -f app.py ] || stop "Run this from the extracted folder, not from inside the zip."
 
 # Reuse an existing setup if it still works.
-if [ -x .venv/bin/python ] && ! .venv/bin/python -c 'import sys' >/dev/null 2>&1; then
+if [ -d .venv ] && ! .venv/bin/python -c 'import sys' >/dev/null 2>&1; then
   echo "The previous setup no longer works (Python was probably reinstalled). Rebuilding it..."
   rm -rf ./.venv
 fi
@@ -24,7 +24,7 @@ fi
 if [ ! -x .venv/bin/python ]; then
   # Any Python 3.9 or newer works. Prefer 3.12 / 3.13, the tested versions.
   PY=""
-  for candidate in python3.12 python3.13 python3.14 python3.11 python3.10 python3 python3.9; do
+  for candidate in python3.12 python3.13 python3.14 python3.15 python3.11 python3.10 python3 python3.9; do
     if command -v "$candidate" >/dev/null 2>&1 &&
        "$candidate" -c 'import sys; assert sys.hexversion >= 0x03090000' 2>/dev/null; then
       PY="$candidate"
@@ -40,7 +40,7 @@ fi
 if ! cmp -s requirements.txt .venv/requirements-installed.txt; then
   echo "Installing the components the app needs..."
   .venv/bin/python -m pip install --upgrade pip >/dev/null 2>&1
-  .venv/bin/python -m pip install -r requirements.txt ||
+  .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt ||
     stop "Setup failed - see the messages above. Installing Python 3.12 from https://www.python.org/downloads/ usually fixes this."
   cp requirements.txt .venv/requirements-installed.txt
 fi

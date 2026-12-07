@@ -5,9 +5,10 @@ pymupdf==1.24.10; python_version < "3.14"
 pillow==10.4.0; python_version < "3.14"
 waitress==3.0.0; python_version < "3.14"
 
-# Python 3.14 and newer: the versions above have no ready-made packages there.
+# Python 3.14 and newer (tested on 3.14; these have ready-made Windows packages
+# for 3.15 too): the versions above have no ready-made packages there.
 flask>=3.1,<4; python_version >= "3.14"
 pikepdf>=10.18,<11; python_version >= "3.14"
-pymupdf>=2.2,<3; python_version >= "3.14"
+pymupdf>=1.26,<2; python_version >= "3.14"
 pillow>=13,<14; python_version >= "3.14"
 waitress>=3.0.2,<4; python_version >= "3.14"

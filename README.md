@@ -41,10 +41,13 @@ python.exe to PATH"** on the installer's first screen. (Or skip Python and
 use the [Windows EXE](#windows-exe).)
 
 - **Windows:**
-  1. Extract the downloaded zip first: right-click it, choose **Extract
-     All…**. Running `run.bat` from inside the zip doesn't work.
-  2. In the extracted folder, double-click `run.bat`.
-  3. If a blue "Windows protected your PC" box appears, click **More info**,
+  1. Right-click the downloaded zip, choose **Properties**, tick **Unblock**
+     at the bottom and click **OK**. Without this, Windows treats every file
+     in it as "from the internet", and Smart App Control blocks `run.bat`.
+  2. Extract the zip: right-click it, choose **Extract All…**. Running
+     `run.bat` from inside the zip doesn't work.
+  3. In the extracted folder, double-click `run.bat`.
+  4. If a blue "Windows protected your PC" box appears, click **More info**,
      then **Run anyway**.
 - **macOS:** double-click `run.command`. If macOS says it can't be opened
   because it is from an unidentified developer, right-click it, choose
