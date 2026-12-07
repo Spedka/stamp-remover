@@ -28,7 +28,7 @@ from pathlib import Path
 
 from flask import Flask, request, jsonify, send_file, render_template, abort
 import pikepdf
-import fitz  # pymupdf
+import pymupdf as fitz  # the old "fitz" module name is deprecated
 from PIL import Image
 from waitress import serve
 

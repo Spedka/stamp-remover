@@ -35,11 +35,17 @@ won't suggest anything there.
 
 ## Run it
 
-You need Python 3.9 to 3.13. Macs already have a suitable one. On Windows,
-install Python 3.12 from [python.org](https://www.python.org/downloads/) and
-tick "Add python.exe to PATH" during install.
+You need Python 3.9 or newer. Macs already have one. On Windows, install it
+from [python.org](https://www.python.org/downloads/) and tick **"Add
+python.exe to PATH"** on the installer's first screen. (Or skip Python and
+use the [Windows EXE](#windows-exe).)
 
-- **Windows:** double-click `run.bat`.
+- **Windows:**
+  1. Extract the downloaded zip first: right-click it, choose **Extract
+     All…**. Running `run.bat` from inside the zip doesn't work.
+  2. In the extracted folder, double-click `run.bat`.
+  3. If a blue "Windows protected your PC" box appears, click **More info**,
+     then **Run anyway**.
 - **macOS:** double-click `run.command`. If macOS says it can't be opened
   because it is from an unidentified developer, right-click it, choose
   **Open**, then **Open** again. From a terminal, `bash run.command` also
