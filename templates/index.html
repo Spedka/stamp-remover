@@ -7,40 +7,64 @@
   body { font-family: -apple-system, Segoe UI, sans-serif; margin: 0;
          background: #f5f5f7; color: #222; }
   header { padding: 16px 24px; background: #fff; border-bottom: 1px solid #ddd;
-           display: flex; justify-content: space-between; align-items: center; }
+           display: flex; justify-content: space-between; align-items: center;
+           gap: 16px; }
   h1 { margin: 0; font-size: 18px; }
-  main { padding: 24px; max-width: 900px; margin: 0 auto; }
-  .upload-box { border: 2px dashed #aaa; padding: 40px; text-align: center;
+  h2 { font-size: 15px; margin: 28px 0 4px; }
+  .hint { font-size: 13px; color: #666; margin: 0 0 10px; }
+  main { padding: 24px; max-width: 960px; margin: 0 auto; }
+  .upload-box { border: 2px dashed #aaa; padding: 48px; text-align: center;
                 background: #fff; border-radius: 8px; }
   .upload-box.dragover { border-color: #0066cc; background: #eaf3ff; }
-  .object-list { background: #fff; border-radius: 8px; padding: 0;
-                 overflow: hidden; border: 1px solid #ddd; }
+  .object-list { background: #fff; border-radius: 8px; overflow: hidden;
+                 border: 1px solid #ddd; }
   .object-item { display: flex; align-items: center; padding: 12px 16px;
-                 border-bottom: 1px solid #eee; gap: 16px; }
+                 border-bottom: 1px solid #eee; gap: 16px; cursor: pointer; }
   .object-item:last-child { border-bottom: none; }
-  .object-item input[type=checkbox] { width: 18px; height: 18px;
-                                       flex-shrink: 0; }
-  .object-info { flex: 1; }
+  .object-item:hover { background: #fafafa; }
+  .object-item.checked { background: #fff6f4; }
+  .object-item input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; }
+  .object-info { flex: 1; min-width: 0; }
   .object-info .label { font-weight: 500; }
-  .object-info .meta { font-size: 12px; color: #666; margin-top: 2px; }
-  .thumb { width: 80px; height: 80px; background: #f5f5f5;
+  .object-info .pages { font-size: 13px; color: #335; margin-top: 2px; }
+  .object-info .meta { font-size: 12px; color: #666; margin-top: 2px;
+                       white-space: pre-wrap; overflow-wrap: anywhere; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600;
+           padding: 2px 7px; border-radius: 10px; margin-left: 6px;
+           background: #ffe3dc; color: #a32; vertical-align: 1px; }
+  .badge.grey { background: #eee; color: #666; }
+  .thumb { width: 140px; height: 90px; background: #fff;
            border: 1px solid #ddd; display: flex; align-items: center;
            justify-content: center; font-size: 11px; color: #999;
-           flex-shrink: 0; overflow: hidden; }
+           flex-shrink: 0; overflow: hidden; cursor: zoom-in; }
   .thumb img { max-width: 100%; max-height: 100%; }
-  .actions { margin: 24px 0; display: flex; gap: 12px; align-items: center; }
-  button { padding: 10px 18px; font-size: 14px; border-radius: 6px;
+  .actions { margin: 16px 0 0; display: flex; gap: 10px; align-items: center;
+             flex-wrap: wrap; position: sticky; top: 0; background: #f5f5f7;
+             padding: 10px 0; z-index: 2; }
+  .actions .spacer { flex: 1; }
+  button, .button { padding: 9px 16px; font-size: 14px; border-radius: 6px;
            border: 1px solid #0066cc; background: #0066cc; color: white;
-           cursor: pointer; }
-  button:hover { background: #0055aa; }
+           cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, .button:hover { background: #0055aa; }
   button.secondary { background: white; color: #0066cc; }
+  button.secondary:hover { background: #eef5ff; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
-  .page-header { background: #eef; padding: 8px 16px; font-weight: 600;
-                 font-size: 13px; color: #335; }
-  .status { color: #666; font-size: 13px; }
-  .download-link { display: inline-block; padding: 12px 20px; background: #0a7;
-                   color: white; text-decoration: none; border-radius: 6px;
-                   margin-top: 16px; }
+  .button.green { background: #0a7; border-color: #0a7; }
+  .button.green:hover { background: #096; }
+  .status { color: #666; font-size: 13px; text-align: right; }
+  .status.error { color: #b00; }
+  .empty { padding: 14px 16px; color: #888; font-size: 13px; }
+  #result-section .card { background: #fff; border: 1px solid #ddd;
+                          border-radius: 8px; padding: 16px; }
+  #result-section .row { display: flex; gap: 10px; align-items: center;
+                         flex-wrap: wrap; margin-bottom: 12px; }
+  #preview-img { width: 100%; border: 1px solid #ddd; background: #fff;
+                 min-height: 200px; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6);
+           display: none; align-items: center; justify-content: center;
+           z-index: 10; cursor: zoom-out; }
+  #modal img { max-width: 90vw; max-height: 90vh; background: #fff;
+               box-shadow: 0 4px 30px rgba(0,0,0,.4); }
 </style>
 </head>
 <body>
@@ -53,34 +77,97 @@
     <div class="upload-box" id="dropzone">
       <p>Drop a PDF here or click to select</p>
       <input type="file" id="file-input" accept="application/pdf" hidden>
-      <button onclick="document.getElementById('file-input').click()">
-        Choose PDF
-      </button>
+      <button id="choose-btn">Choose PDF</button>
     </div>
   </div>
 
   <div id="review-section" style="display:none">
     <div class="actions">
-      <button id="select-all" class="secondary">Select all</button>
+      <button id="select-stamps" class="secondary">Select likely stamps</button>
       <button id="select-none" class="secondary">Select none</button>
-      <button id="remove-btn">Remove selected & download</button>
+      <span class="spacer"></span>
       <button id="reset-btn" class="secondary">Start over</button>
+      <button id="remove-btn">Remove selected</button>
     </div>
-    <div id="object-container"></div>
+
+    <h2>Objects on the sheets</h2>
+    <p class="hint">Identical objects are grouped, so one checkbox covers every
+      page they appear on. Likely approval stamps are pre-selected; check the
+      previews before removing. Click a preview to enlarge it.<br>
+      Other entries are usually part of the drawing (engineer seals, logos,
+      linework), so only select them if you are sure.</p>
+    <div class="object-list" id="object-container"></div>
+
+    <h2>Comments</h2>
+    <p class="hint">Engineer markup (rectangles, clouds, lines, polygons) and
+      sheet links are always kept and not listed here.</p>
+    <div class="object-list" id="annot-container"></div>
+  </div>
+
+  <div id="result-section" style="display:none">
+    <div class="card">
+      <div class="row">
+        <strong id="result-summary"></strong>
+        <span class="spacer" style="flex:1"></span>
+        <button id="back-btn" class="secondary">Back to selection</button>
+        <a id="download-link" class="button green" href="#">Download cleaned PDF</a>
+      </div>
+      <div class="row">
+        <span>Check the result:</span>
+        <button id="prev-page" class="secondary">&#8249;</button>
+        <select id="page-select"></select>
+        <button id="next-page" class="secondary">&#8250;</button>
+        <span class="hint" style="margin:0">(changed pages only)</span>
+      </div>
+      <img id="preview-img" alt="Preview of the cleaned page">
+    </div>
   </div>
 </main>
 
+<div id="modal"><img alt=""></div>
+
 <script>
 let sessionId = null;
+const $ = (id) => document.getElementById(id);
+const dropzone = $("dropzone");
+const fileInput = $("file-input");
+const statusEl = $("status");
 
-const dropzone = document.getElementById("dropzone");
-const fileInput = document.getElementById("file-input");
-const status = document.getElementById("status");
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("error", isError);
+}
 
+function show(section) {
+  for (const s of ["upload-section", "review-section", "result-section"])
+    $(s).style.display = s === section ? "block" : "none";
+}
+
+// Fetch JSON, turning network failures and non-JSON error pages into messages.
+async function fetchJSON(url, opts) {
+  let res;
+  try { res = await fetch(url, opts); }
+  catch { throw new Error("Can't reach the app - is its window still open?"); }
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok || !data || data.error)
+    throw new Error((data && data.error) || `Server error (${res.status})`);
+  return data;
+}
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ---------- upload ----------
+
+$("choose-btn").addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", (e) => {
   if (e.target.files[0]) upload(e.target.files[0]);
 });
-
 ["dragenter", "dragover"].forEach(ev =>
   dropzone.addEventListener(ev, (e) => {
     e.preventDefault();
@@ -98,111 +185,190 @@ dropzone.addEventListener("drop", (e) => {
 });
 
 async function upload(file) {
-  status.textContent = "Uploading...";
+  setStatus(`Reading ${file.name}...`);
   const fd = new FormData();
   fd.append("pdf", file);
-  const res = await fetch("/upload", { method: "POST", body: fd });
-  const data = await res.json();
-  if (data.error) {
-    status.textContent = "Error: " + data.error;
+  let data;
+  try {
+    data = await fetchJSON("/upload", { method: "POST", body: fd });
+  } catch (err) {
+    setStatus("Error: " + err.message, true);
+    fileInput.value = "";
     return;
   }
   sessionId = data.session_id;
-  status.textContent = `${data.filename} — ${data.items.length} object(s) found`;
-  renderObjects(data.items);
-  document.getElementById("upload-section").style.display = "none";
-  document.getElementById("review-section").style.display = "block";
+  const stamps = data.objects.filter(o => o.likely_stamp).length;
+  setStatus(`${data.filename} — ${data.page_count} page(s), ` +
+            `${stamps} likely stamp(s) found`);
+  thumbQueue.length = 0;
+  renderList($("object-container"), data.objects, "No images or forms found.");
+  renderList($("annot-container"), data.annots, "No removable comments.");
+  updateRemoveButton();
+  show("review-section");
 }
 
-function renderObjects(items) {
-  const container = document.getElementById("object-container");
+// ---------- list ----------
+
+function renderList(container, entries, emptyText) {
   container.innerHTML = "";
+  if (!entries.length) {
+    container.appendChild(el("div", "empty", emptyText));
+    return;
+  }
+  for (const item of entries) {
+    const row = el("label", "object-item");
+    const cb = el("input");
+    cb.type = "checkbox";
+    cb.dataset.ids = JSON.stringify(item.ids);
+    cb.dataset.likely = item.likely_stamp ? "1" : "";
+    cb.checked = item.likely_stamp;
+    cb.addEventListener("change", () => {
+      row.classList.toggle("checked", cb.checked);
+      updateRemoveButton();
+    });
+    row.classList.toggle("checked", cb.checked);
 
-  // Group by page
-  const byPage = {};
-  items.forEach(it => {
-    if (!byPage[it.page]) byPage[it.page] = [];
-    byPage[it.page].push(it);
-  });
-
-  Object.keys(byPage).sort((a, b) => a - b).forEach(page => {
-    const pageList = document.createElement("div");
-    pageList.className = "object-list";
-    pageList.style.marginBottom = "16px";
-
-    const header = document.createElement("div");
-    header.className = "page-header";
-    header.textContent = `Page ${page}`;
-    pageList.appendChild(header);
-
-    byPage[page].forEach(item => {
-      const row = document.createElement("div");
-      row.className = "object-item";
-      row.innerHTML = `
-        <input type="checkbox" data-id="${item.id}">
-        <div class="thumb" data-id="${item.id}">loading...</div>
-        <div class="object-info">
-          <div class="label">${item.label}</div>
-          <div class="meta">${item.kind} | id: ${item.id}</div>
-        </div>
-      `;
-      pageList.appendChild(row);
-
-      // Lazy-load thumbnail
-      fetch(`/thumbnail/${sessionId}/${encodeURIComponent(item.id)}`)
-        .then(r => r.json())
-        .then(data => {
-          const thumb = row.querySelector(".thumb");
-          if (data.data) {
-            thumb.innerHTML = `<img src="data:image/png;base64,${data.data}">`;
-          } else {
-            thumb.textContent = "(no preview)";
-          }
-        })
-        .catch(() => {
-          row.querySelector(".thumb").textContent = "(error)";
-        });
+    const thumb = el("div", "thumb", "loading...");
+    thumb.addEventListener("click", (e) => {
+      e.preventDefault();  // don't toggle the checkbox
+      const img = thumb.querySelector("img");
+      if (img) openModal(img.src);
     });
 
-    container.appendChild(pageList);
-  });
+    const info = el("div", "object-info");
+    const label = el("div", "label", item.label);
+    if (item.likely_stamp) label.appendChild(el("span", "badge", "stamp"));
+    if (item.kind === "annot" && !item.visible)
+      label.appendChild(el("span", "badge grey", "not drawn on page"));
+    info.appendChild(label);
+    info.appendChild(el("div", "pages", item.page_label));
+    if (item.detail) info.appendChild(el("div", "meta", item.detail));
+
+    row.append(cb, thumb, info);
+    container.appendChild(row);
+    if (item.kind === "annot" && !item.visible)
+      thumb.textContent = "comment only";  // nothing drawn to preview
+    else
+      queueThumb(item.thumb_id, thumb);
+  }
 }
 
-document.getElementById("select-all").addEventListener("click", () => {
-  document.querySelectorAll("input[type=checkbox]").forEach(c => c.checked = true);
-});
-document.getElementById("select-none").addEventListener("click", () => {
-  document.querySelectorAll("input[type=checkbox]").forEach(c => c.checked = false);
-});
-document.getElementById("reset-btn").addEventListener("click", () => {
+// Load previews a few at a time so the server stays responsive.
+const thumbQueue = [];
+let thumbsInFlight = 0;
+function queueThumb(objId, target) {
+  thumbQueue.push({ objId, target, sid: sessionId });
+  pumpThumbs();
+}
+function pumpThumbs() {
+  while (thumbsInFlight < 3 && thumbQueue.length) {
+    const { objId, target, sid } = thumbQueue.shift();
+    thumbsInFlight++;
+    fetchJSON(`/thumbnail/${sid}/${encodeURIComponent(objId)}`)
+      .then(data => {
+        target.textContent = "";
+        if (data.data) {
+          const img = el("img");
+          img.src = "data:image/png;base64," + data.data;
+          target.appendChild(img);
+        } else {
+          target.textContent = "(no preview)";
+        }
+      })
+      .catch(() => { target.textContent = "(no preview)"; })
+      .finally(() => { thumbsInFlight--; pumpThumbs(); });
+  }
+}
+
+function checkboxes() {
+  return Array.from(document.querySelectorAll("#review-section input[type=checkbox]"));
+}
+function setChecked(pred) {
+  for (const c of checkboxes()) {
+    c.checked = pred(c);
+    c.closest(".object-item").classList.toggle("checked", c.checked);
+  }
+  updateRemoveButton();
+}
+function updateRemoveButton() {
+  const n = checkboxes().filter(c => c.checked).length;
+  $("remove-btn").textContent = n ? `Remove selected (${n})` : "Remove selected";
+  $("remove-btn").disabled = !n;
+}
+
+$("select-stamps").addEventListener("click", () => setChecked(c => !!c.dataset.likely));
+$("select-none").addEventListener("click", () => setChecked(() => false));
+$("reset-btn").addEventListener("click", reset);
+
+function reset() {
   sessionId = null;
-  document.getElementById("upload-section").style.display = "block";
-  document.getElementById("review-section").style.display = "none";
+  thumbQueue.length = 0;
   fileInput.value = "";
-  status.textContent = "";
+  setStatus("");
+  show("upload-section");
+}
+
+// ---------- remove + result ----------
+
+$("remove-btn").addEventListener("click", async () => {
+  const ids = checkboxes().filter(c => c.checked)
+                          .flatMap(c => JSON.parse(c.dataset.ids));
+  if (!ids.length) return;
+  $("remove-btn").disabled = true;
+  setStatus("Removing...");
+  let data;
+  try {
+    data = await fetchJSON("/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, ids }),
+    });
+  } catch (err) {
+    setStatus("Error: " + err.message, true);
+    updateRemoveButton();
+    return;
+  }
+  updateRemoveButton();
+  const pages = data.changed_pages;
+  setStatus("Done — check the preview, then download.");
+  $("result-summary").textContent =
+    `Removed ${checkboxes().filter(c => c.checked).length} selected item(s); ` +
+    `${pages.length} page(s) changed.`;
+  const link = $("download-link");
+  link.href = data.download_url;
+  link.setAttribute("download", data.download_name);
+  link.title = data.download_name;
+
+  const sel = $("page-select");
+  sel.innerHTML = "";
+  for (const p of pages) sel.appendChild(new Option(`Page ${p}`, p));
+  showPreview();
+  show("result-section");
 });
 
-document.getElementById("remove-btn").addEventListener("click", async () => {
-  const ids = Array.from(
-    document.querySelectorAll("input[type=checkbox]:checked")
-  ).map(c => c.dataset.id);
-  if (!ids.length) {
-    alert("Select at least one object to remove.");
-    return;
-  }
-  status.textContent = "Processing...";
-  const res = await fetch("/apply", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId, ids }),
-  });
-  const data = await res.json();
-  if (data.error) {
-    status.textContent = "Error: " + data.error;
-    return;
-  }
-  status.textContent = "Done.";
-  window.location = data.download_url;
+function showPreview() {
+  const sel = $("page-select");
+  const img = $("preview-img");
+  if (!sel.value) { img.removeAttribute("src"); return; }
+  img.src = `/preview/${sessionId}/${sel.value}?t=${Date.now()}`;
+  $("prev-page").disabled = sel.selectedIndex <= 0;
+  $("next-page").disabled = sel.selectedIndex >= sel.options.length - 1;
+}
+$("page-select").addEventListener("change", showPreview);
+$("prev-page").addEventListener("click", () => { $("page-select").selectedIndex--; showPreview(); });
+$("next-page").addEventListener("click", () => { $("page-select").selectedIndex++; showPreview(); });
+$("preview-img").addEventListener("click", () => openModal($("preview-img").src));
+$("back-btn").addEventListener("click", () => { setStatus(""); show("review-section"); });
+
+// ---------- enlarge ----------
+
+function openModal(src) {
+  $("modal").querySelector("img").src = src;
+  $("modal").style.display = "flex";
+}
+$("modal").addEventListener("click", () => { $("modal").style.display = "none"; });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("modal").style.display = "none";
 });
 </script>
 </body>
