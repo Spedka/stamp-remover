@@ -644,8 +644,9 @@ def main():
 
     port = pick_port()
     url = f"http://127.0.0.1:{port}"
-    print(f"Stamp Remover running at {url}")
-    print("Keep this window open while you use the app; close it to quit.")
+    print(f"Stamp Remover running at {url}", flush=True)
+    print("Keep this window open while you use the app; close it to quit.",
+          flush=True)
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     serve(app, host="127.0.0.1", port=port)
 
